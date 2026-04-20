@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống giám sát và điều khiển bơm nước</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    :root {
+      --bg-1: #eef6ff;
+      --bg-2: #fff8e8;
+      --card: rgba(255, 255, 255, 0.9);
+      --card-strong: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, #dbeafe 0%, transparent 28%),
+        radial-gradient(circle at top right, #fde68a 0%, transparent 22%),
+        linear-gradient(180deg, var(--bg-1) 0%, #f8fbff 35%, var(--bg-2) 100%);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 45%, #0ea5e9 100%);
+      color: white;
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      right: -80px;
+      top: -80px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 36px;
+      line-height: 1.15;
+    }
+
+    .hero p {
+      margin: 0;
+      font-size: 15px;
+      opacity: 0.95;
+      max-width: 760px;
+      line-height: 1.6;
+    }
+
+    .status-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(10px);
+      color: white;
+      white-space: nowrap;
+    }
+
+    .pill.online {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill.offline {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.55);
+      backdrop-filter: blur(12px);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      margin-bottom: 24px;
+    }
+
+    .section h2 {
+      margin: 0 0 18px;
+      font-size: 30px;
+      line-height: 1.2;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: -6px;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+    }
+
+    .box {
+      background: rgba(248, 251, 255, 0.9);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+
+    .control-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 18px;
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease, box-shadow .15s ease;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      opacity: 0.96;
+    }
+
+    .btn-auto { background: var(--primary); }
+    .btn-manual { background: var(--warning); }
+    .btn-on { background: var(--success); }
+    .btn-off { background: var(--danger); }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .big-inline {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--card-strong);
+      border: 1px solid #e8eef6;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      min-height: 160px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-title {
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    .card-value {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: #0b1b3a;
+      word-break: break-word;
+      margin-top: 10px;
+    }
+
+    .card-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 8px;
+    }
+
+    .quality-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .quality-box {
+      background: var(--card-strong);
+      border: 1px solid #e8eef6;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      min-height: 148px;
+    }
+
+    .quality-label {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .quality-value {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.35;
+      color: #0b1b3a;
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .quality-good {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .quality-mid {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .quality-bad {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .legend-item {
+      font-size: 13px;
+      color: var(--muted);
+      background: #f8fbff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: white;
+    }
+
+    table {
+      width: 100%;
+      min-width: 1150px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 14px 12px;
+      border-bottom: 1px solid #edf2f7;
+      font-size: 14px;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f8fbff;
+      color: #334155;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr:hover td {
+      background: #f8fbff;
+    }
+
+    .empty {
+      padding: 22px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 18px;
+      background: #fafcff;
+      color: var(--muted);
+      text-align: center;
+      font-size: 15px;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 0 24px;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .accent {
+      color: var(--primary-dark);
+      font-weight: 800;
+    }
+
+    @media (max-width: 1200px) {
+      .cards {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .quality-grid,
+      .control-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .cards {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .hero h1 {
+        font-size: 29px;
+      }
+
+      .section h2 {
+        font-size: 25px;
+      }
+
+      .card-value {
+        font-size: 26px;
+      }
+
+      .quality-value {
+        font-size: 22px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .cards {
+        grid-template-columns: 1fr;
+      }
+
+      .control-buttons {
+        flex-direction: column;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>Hệ thống giám sát và điều khiển bơm nước</h1>
+          <p>
+            Theo dõi mực nước, độ đục, chất lượng nước và điều khiển bơm theo thời gian thực.
+            Dữ liệu được đồng bộ từ <span class="accent" style="color:white;">Firebase Realtime Database</span>.
+          </p>
+        </div>
+
+        <div class="status-group">
+          <div id="dbStatus" class="pill offline">Đang kết nối Firebase...</div>
+          <div id="lastRefresh" class="pill">Chưa có dữ liệu</div>
+        </div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>Điều khiển máy bơm</h2>
+      <div class="section-sub">
+        Chuyển đổi giữa chế độ <b>Tự động</b> và <b>Thủ công</b>. Ở chế độ thủ công, bạn có thể bật hoặc tắt bơm bất cứ lúc nào.
+      </div>
+
+      <div class="control-grid">
+        <div class="box">
+          <div class="control-buttons">
+            <button class="btn-auto" onclick="setAutoMode()">Chế độ Tự động</button>
+            <button class="btn-manual" onclick="setManualMode()">Chế độ Thủ công</button>
+            <button class="btn-on" onclick="setManualPump(true)">Bật bơm</button>
+            <button class="btn-off" onclick="setManualPump(false)">Tắt bơm</button>
+          </div>
+
+          <div class="small-note">
+            Ở chế độ <b>Thủ công</b>, lệnh <b>Bật bơm</b> và <b>Tắt bơm</b> sẽ được gửi trực tiếp tới ESP32 qua Firebase.
+          </div>
+        </div>
+
+        <div class="box mode-grid">
+          <div>
+            <div class="label">Chế độ hiện tại</div>
+            <div id="modeText" class="big-inline">--</div>
+          </div>
+
+          <div>
+            <div class="label">Lệnh bơm thủ công</div>
+            <div id="manualPumpText" class="big-inline">--</div>
+          </div>
+
+          <div>
+            <div class="label">Trạng thái bơm hiện tại</div>
+            <div id="pumpStateTextInline" class="big-inline">--</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards">
+      <div class="card">
+        <div class="card-title">Khoảng cách mực nước</div>
+        <div id="distanceValue" class="card-value">--</div>
+        <div class="card-sub">Đơn vị: cm</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Độ đục (NTU)</div>
+        <div id="ntuValue" class="card-value">--</div>
+        <div class="card-sub">Đơn vị: NTU</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Điện áp cảm biến</div>
+        <div id="voltageValue" class="card-value">--</div>
+        <div class="card-sub">Đơn vị: Volt</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ADC độ đục</div>
+        <div id="adcValue" class="card-value">--</div>
+        <div class="card-sub">Giá trị ADC</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Trạng thái bơm</div>
+        <div id="pumpStateValue" class="card-value">--</div>
+        <div class="card-sub">Máy bơm</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Trạng thái cảm biến</div>
+        <div id="sensorStateValue" class="card-value">--</div>
+        <div class="card-sub">Cảm biến độ đục</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Đánh giá chất lượng nước</h2>
+      <div class="section-sub">
+        Phân tích nhanh tình trạng nước dựa trên giá trị NTU đo được từ cảm biến.
+      </div>
+
+      <div class="quality-grid">
+        <div class="quality-box">
+          <div class="quality-label">Trạng thái nước</div>
+          <div id="qualityBadge" class="badge quality-mid">--</div>
+        </div>
+
+        <div class="quality-box">
+          <div class="quality-label">Kết luận</div>
+          <div id="warningText" class="quality-value">--</div>
+        </div>
+
+        <div class="quality-box">
+          <div class="quality-label">Thời gian cập nhật</div>
+          <div id="timeText" class="quality-value">--</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Biểu đồ lượng nước theo thời gian</h2>
+      <div class="section-sub">
+        Hiển thị lượng nước còn trong bể (kích thước 15x20x20 cm) dựa trên các thay đổi mực nước trong 14 ngày gần nhất.
+      </div>
+      <canvas id="waterChart" width="400" height="200"></canvas>
+    </section>
+
+    <section class="section">
+      <h2>Biểu đồ lượng nước tiêu thụ hàng ngày</h2>
+      <div class="section-sub">
+        Hiển thị lượng nước tiêu thụ mỗi ngày trong 14 ngày qua.
+      </div>
+      <canvas id="dailyChart" width="400" height="200"></canvas>
+    </section>
+
+      <div class="legend">
+        <div class="legend-item">Hiển thị 50 bản ghi mới nhất</div>
+        <div class="legend-item">Dữ liệu đọc từ nhánh <b>/esp32/logs</b></div>
+        <div class="legend-item">Tự động cập nhật theo thời gian thực</div>
+      </div>
+
+      <div id="logsEmpty" class="empty">Đang tải dữ liệu lịch sử...</div>
+
+      <div id="logsTableWrap" class="table-wrap" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Chế độ</th>
+              <th>Khoảng cách (cm)</th>
+              <th>ADC</th>
+              <th>Điện áp (V)</th>
+              <th>NTU</th>
+              <th>Trạng thái nước</th>
+              <th>Kết luận</th>
+              <th>Trạng thái cảm biến</th>
+              <th>Trạng thái bơm</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="footer">
+      Giao diện người dùng tiếng Việt có dấu • Bản nâng cấp đẹp • Kết nối Firebase Realtime Database
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      onValue,
+      get,
+      set,
+      update
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA-gVaDiKCMiL8LxcmUu_rTbmtvgK9Ju4c",
+      authDomain: "esp32-20bd1.firebaseapp.com",
+      databaseURL: "https://esp32-20bd1-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "esp32-20bd1",
+      storageBucket: "esp32-20bd1.firebasestorage.app",
+      messagingSenderId: "656926518556",
+      appId: "1:656926518556:web:87fbfe5d4f9141942a5ed9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const dbStatus = document.getElementById("dbStatus");
+    const lastRefresh = document.getElementById("lastRefresh");
+
+    let firebaseConnected = false;
+    const connectionTimeout = setTimeout(() => {
+      if (!firebaseConnected) {
+        console.warn('Firebase connection timeout after 10 seconds');
+        setDbOffline('Không kết nối Firebase (timeout)');
+      }
+    }, 10000);
+
+    const connectedRef = ref(db, '.info/connected');
+    onValue(connectedRef, (snap) => {
+      if (snap.val() === true) {
+        setDbOnline();
+      } else {
+        setDbOffline('Không đọc được Firebase');
+      }
+    }, (error) => {
+      console.error('Firebase connection error:', error);
+      setDbOffline('Không đọc được Firebase');
+    });
+
+    const distanceValue = document.getElementById("distanceValue");
+    const ntuValue = document.getElementById("ntuValue");
+    const voltageValue = document.getElementById("voltageValue");
+    const adcValue = document.getElementById("adcValue");
+    const pumpStateValue = document.getElementById("pumpStateValue");
+    const sensorStateValue = document.getElementById("sensorStateValue");
+    const qualityBadge = document.getElementById("qualityBadge");
+    const warningText = document.getElementById("warningText");
+    const timeText = document.getElementById("timeText");
+    const modeText = document.getElementById("modeText");
+    const manualPumpText = document.getElementById("manualPumpText");
+    const pumpStateTextInline = document.getElementById("pumpStateTextInline");
+
+    const logsEmpty = document.getElementById("logsEmpty");
+    const logsTableWrap = document.getElementById("logsTableWrap");
+    const logsTableBody = document.getElementById("logsTableBody");
+
+    let waterChart;
+    let dailyChart;
+
+    function setDbOnline() {
+      firebaseConnected = true;
+      clearTimeout(connectionTimeout);
+      dbStatus.textContent = "Firebase đã kết nối";
+      dbStatus.className = "pill online";
+    }
+
+    function setDbOffline(message = "Không đọc được Firebase") {
+      dbStatus.textContent = message;
+      dbStatus.className = "pill offline";
+      if (!firebaseConnected) {
+        lastRefresh.textContent = message;
+      }
+    }
+
+    function formatNumber(value, digits = 2) {
+      if (value === undefined || value === null || value === "") return "--";
+      const n = Number(value);
+      if (Number.isNaN(n)) return value;
+      return n.toFixed(digits);
+    }
+
+    function normalizeText(text) {
+      if (!text) return "--";
+
+      const raw = String(text).trim();
+      const upper = raw.toUpperCase();
+
+      const map = {
+        "DUNG": "Dừng",
+        "ĐỨNG": "Dừng",
+        "DANG CHAY": "Đang chạy",
+        "TRONG_NUOC": "Trong nước",
+        "CAM BIEN NGOAI NUOC": "Cảm biến ngoài nước",
+        "NGOAI_NUOC": "Ngoài nước",
+
+        "NUOC SACH (AN TOAN)": "Nước sạch (an toàn)",
+        "NUOC SACH": "Nước sạch",
+        "NUOC HOI DUC": "Nước hơi đục",
+        "NUOC DUC": "Nước đục",
+        "NUOC RAT DUC": "Nước rất đục",
+        "NUOC O NHIEM NANG": "Nước ô nhiễm nặng",
+        "NUOC O NHIEM CAO": "Nước ô nhiễm cao",
+
+        "DAT - CO THE SU DUNG": "Đạt - Có thể sử dụng",
+        "CAN LOC THEM": "Cần lọc thêm",
+        "KHONG NEN SU DUNG TRUC TIEP": "Không nên sử dụng trực tiếp",
+        "NUOC RAT DUC - NGUY HIEM": "Nước rất đục - Nguy hiểm",
+        "O NHIEM NANG - CAM SU DUNG": "Ô nhiễm nặng - Cấm sử dụng",
+
+        "AUTO": "Tự động",
+        "MANUAL": "Thủ công"
+      };
+
+      if (map[upper]) return map[upper];
+
+      return raw
+        .replaceAll("_", " ")
+        .toLowerCase()
+        .replace(/\b\w/g, ch => ch.toUpperCase());
+    }
+
+    function qualityClass(text = "") {
+      const t = String(text).toUpperCase();
+
+      if (t.includes("SẠCH") || t.includes("SACH") || t.includes("AN TOÀN") || t.includes("AN TOAN")) {
+        return "quality-good";
+      }
+
+      if (
+        t.includes("HƠI ĐỤC") ||
+        t.includes("HOI DUC") ||
+        t.includes("NƯỚC ĐỤC") ||
+        t.includes("NUOC DUC")
+      ) {
+        return "quality-mid";
+      }
+
+      if (
+        t.includes("RẤT ĐỤC") ||
+        t.includes("RAT DUC") ||
+        t.includes("Ô NHIỄM") ||
+        t.includes("O NHIEM") ||
+        t.includes("NGUY HIỂM") ||
+        t.includes("NGUY HIEM")
+      ) {
+        return "quality-bad";
+      }
+
+      return "quality-mid";
+    }
+
+    function updateLatestUI(data) {
+      distanceValue.textContent = formatNumber(data.distance, 2);
+      ntuValue.textContent = formatNumber(data.ntu, 2);
+      voltageValue.textContent = formatNumber(data.voltage, 3);
+      adcValue.textContent = data.turbidity_adc ?? "--";
+
+      const pumpText = normalizeText(data.pump_state ?? (data.pump ? "DANG CHAY" : "DUNG"));
+      pumpStateValue.textContent = pumpText;
+      pumpStateTextInline.textContent = pumpText;
+
+      sensorStateValue.textContent = normalizeText(data.sensor_state);
+      warningText.textContent = normalizeText(data.warning);
+      timeText.textContent = (data.time && parseDate(data.time) != null) ? data.time : "--";
+      modeText.textContent = normalizeText(data.mode);
+      manualPumpText.textContent = data.manual_pump ? "Bật" : "Tắt";
+
+      const qualityText = normalizeText(data.quality);
+      qualityBadge.textContent = qualityText;
+      qualityBadge.className = "badge " + qualityClass(qualityText);
+
+      lastRefresh.textContent = "Cập nhật lần cuối: " + new Date().toLocaleString("vi-VN");
+    }
+
+    function parseDate(timeStr) {
+      if (!timeStr || timeStr === "NoTime") return null;
+      // Assume format "YYYY-MM-DD HH:MM:SS" or "DD/MM/YYYY HH:MM:SS"
+      let date;
+      if (timeStr.includes('/')) {
+        // DD/MM/YYYY HH:MM:SS
+        const parts = timeStr.split(' ');
+        const dateParts = parts[0].split('/');
+        const timeParts = parts[1].split(':');
+        date = new Date(dateParts[2], dateParts[1]-1, dateParts[0], timeParts[0], timeParts[1], timeParts[2]);
+      } else {
+        // YYYY-MM-DD HH:MM:SS
+        date = new Date(timeStr.replace(' ', 'T'));
+      }
+      return date;
+    }
+
+    function calculateWaterVolume(distance) {
+      if (distance === undefined || distance === null || Number.isNaN(Number(distance))) {
+        return 0;
+      }
+      const tankHeight = 15;
+      const tankWidth = 20;
+      const tankDepth = 20;
+      const heightFilled = Math.max(0, Math.min(tankHeight, tankHeight - Number(distance)));
+      return heightFilled * tankWidth * tankDepth;
+    }
+
+    function smoothValues(values, windowSize = 5) {
+      if (!Array.isArray(values) || values.length < 2) return values;
+      const half = Math.floor(windowSize / 2);
+      return values.map((_, index) => {
+        const start = Math.max(0, index - half);
+        const end = Math.min(values.length - 1, index + half);
+        const slice = values.slice(start, end + 1);
+        return slice.reduce((sum, value) => sum + value, 0) / slice.length;
+      });
+    }
+
+    function qualityScore(text) {
+      const normalized = normalizeText(text);
+      const map = {
+        "Nước sạch (an toàn)": 5,
+        "Nước sạch": 5,
+        "Nước hơi đục": 4,
+        "Nước đục": 3,
+        "Nước rất đục": 2,
+        "Ô nhiễm nặng": 1,
+        "Ô nhiễm nặng - Cấm sử dụng": 1,
+        "Không nên sử dụng trực tiếp": 1,
+        "Cần lọc thêm": 3,
+        "Đạt - Có thể sử dụng": 4
+      };
+      if (map[normalized] !== undefined) return map[normalized];
+      if (normalized.includes("Nước sạch") || normalized.includes("SẠCH")) return 5;
+      if (normalized.includes("Đục") || normalized.includes("ĐỤC") || normalized.includes("DỤC")) return 3;
+      return 3;
+    }
+
+    function renderChart(logsObj) {
+      if (!logsObj) return;
+
+      const entries = Object.entries(logsObj).map(([key, value]) => ({
+        key,
+        ...value
+      }));
+
+      entries.sort((a, b) => parseDate(a.time || 0) - parseDate(b.time || 0));
+
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 14);
+
+      const labels = [];
+      const volumes = [];
+      const qualityValues = [];
+
+      entries.forEach(item => {
+        if (item.time && parseDate(item.time) != null && item.distance !== undefined && item.distance >= 0 && parseDate(item.time) >= sevenDaysAgo) {
+          labels.push(item.time);
+          volumes.push(calculateWaterVolume(item.distance));
+          qualityValues.push(item.quality ? qualityScore(item.quality) : null);
+        }
+      });
+
+      const smoothedVolumes = smoothValues(volumes, 5);
+      const smoothedQuality = smoothValues(qualityValues, 5);
+      console.log('Chart labels:', labels, 'raw volumes:', volumes, 'smoothed volumes:', smoothedVolumes, 'quality:', smoothedQuality);
+
+      const ctx = document.getElementById('waterChart').getContext('2d');
+      if (waterChart) {
+        waterChart.destroy();
+      }
+      waterChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Lượng nước (cm³)',
+            data: smoothedVolumes,
+            borderColor: 'rgba(75, 192, 192, 1)',
+            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+            fill: true,
+            tension: 0.6,
+            pointRadius: 0,
+            borderCapStyle: 'round',
+            borderJoinStyle: 'round',
+            cubicInterpolationMode: 'monotone',
+            yAxisID: 'y'
+          }, {
+            label: 'Chất lượng nước',
+            data: smoothedQuality,
+            borderColor: 'rgba(153, 102, 255, 1)',
+            backgroundColor: 'rgba(153, 102, 255, 0.15)',
+            fill: false,
+            tension: 0.6,
+            pointRadius: 0,
+            borderDash: [6, 4],
+            cubicInterpolationMode: 'monotone',
+            yAxisID: 'y1'
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Thời gian'
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: 'Lượng nước (cm³)'
+              },
+              beginAtZero: true
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              title: {
+                display: true,
+                text: 'Chất lượng nước'
+              },
+              min: 0,
+              max: 5,
+              ticks: {
+                stepSize: 1,
+                callback: (value) => {
+                  const map = {
+                    1: 'Rất dơ',
+                    2: 'Dơ',
+                    3: 'Bình thường',
+                    4: 'Tốt',
+                    5: 'An toàn'
+                  };
+                  return map[value] || value;
+                }
+              },
+              grid: {
+                drawOnChartArea: false
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDailyChart(logsObj) {
+      if (!logsObj) return;
+
+      const entries = Object.entries(logsObj).map(([key, value]) => ({
+        key,
+        ...value
+      }));
+
+      entries.sort((a, b) => parseDate(a.time) - parseDate(b.time));
+
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 14);
+
+      let filteredEntries = entries.filter(item => item.time && parseDate(item.time) != null && item.distance !== undefined && item.distance >= 0 && parseDate(item.time) >= sevenDaysAgo);
+
+      const dailyConsumption = {};
+      for (let i = 1; i < filteredEntries.length; i++) {
+        const prev = filteredEntries[i-1];
+        const curr = filteredEntries[i];
+        if (parseDate(curr.time)) {
+          const date = parseDate(curr.time).toDateString();
+          const diff = curr.distance - prev.distance;
+          if (diff > 0) {
+            const volume = diff * 20 * 20; // cm³
+            dailyConsumption[date] = (dailyConsumption[date] || 0) + volume;
+          }
+        }
+      }
+
+      const labels = Object.keys(dailyConsumption);
+      const data = Object.values(dailyConsumption);
+
+      console.log('Daily chart labels:', labels, 'data:', data);
+
+      const ctx = document.getElementById('dailyChart').getContext('2d');
+      if (dailyChart) {
+        dailyChart.destroy();
+      }
+      dailyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Lượng nước tiêu thụ (cm³)',
+            data: data,
+            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+            borderColor: 'rgba(54, 162, 235, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: {
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+
+    function renderLogs(logsObj) {
+      if (!logsObj) {
+        logsEmpty.style.display = "block";
+        logsTableWrap.style.display = "none";
+        logsEmpty.textContent = "Chưa có dữ liệu lịch sử.";
+        return;
+      }
+
+      let entries = Object.entries(logsObj).map(([key, value]) => ({
+        key,
+        ...value
+      }));
+
+      entries.sort((a, b) => parseDate(b.time || 0) - parseDate(a.time || 0));
+
+      entries = entries.filter(item => item.time && parseDate(item.time) != null);
+
+      console.log('Filtered entries for logs:', entries);
+
+      logsTableBody.innerHTML = "";
+
+      entries.slice(0, 50).forEach(item => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${item.time || "--"}</td>
+          <td>${normalizeText(item.mode)}</td>
+          <td>${formatNumber(item.distance, 2)}</td>
+          <td>${item.turbidity_adc ?? "--"}</td>
+          <td>${formatNumber(item.voltage, 3)}</td>
+          <td>${formatNumber(item.ntu, 2)}</td>
+          <td>${normalizeText(item.quality)}</td>
+          <td>${normalizeText(item.warning)}</td>
+          <td>${normalizeText(item.sensor_state)}</td>
+          <td>${normalizeText(item.pump_state)}</td>
+        `;
+        logsTableBody.appendChild(row);
+      });
+
+      logsEmpty.style.display = "none";
+      logsTableWrap.style.display = "block";
+
+      renderChart(logsObj);
+      renderDailyChart(logsObj);
+    }
+
+    async function setAutoMode() {
+      await update(ref(db, "esp32/control"), {
+        mode: "AUTO",
+        manual_pump: false
+      });
+      alert("Đã chuyển sang chế độ Tự động.");
+    }
+
+    async function setManualMode() {
+      await update(ref(db, "esp32/control"), {
+        mode: "MANUAL"
+      });
+      alert("Đã chuyển sang chế độ Thủ công.");
+    }
+
+    async function setManualPump(state) {
+      await update(ref(db, "esp32/control"), {
+        mode: "MANUAL",
+        manual_pump: state
+      });
+      alert(state ? "Đã gửi lệnh bật bơm." : "Đã gửi lệnh tắt bơm.");
+    }
+
+    window.setAutoMode = setAutoMode;
+    window.setManualMode = setManualMode;
+    window.setManualPump = setManualPump;
+
+    onValue(ref(db, "esp32/latest"), (snapshot) => {
+      if (snapshot.exists()) {
+        updateLatestUI(snapshot.val());
+      }
+    }, (error) => {
+      console.error(error);
+      setDbOffline();
+    });
+
+    onValue(ref(db, "esp32/logs"), (snapshot) => {
+      console.log('Received logs snapshot exists:', snapshot.exists());
+      console.log('Received logs data:', snapshot.val());
+      if (snapshot.exists()) {
+        renderLogs(snapshot.val());
+      } else {
+        renderLogs(null);
+      }
+    }, (error) => {
+      console.error('Firebase logs listener error:', error);
+      setDbOffline('Không đọc được Firebase');
+    });
+
+    get(ref(db, "esp32/control")).then((snapshot) => {
+      if (!snapshot.exists()) {
+        set(ref(db, "esp32/control"), {
+          mode: "AUTO",
+          manual_pump: false
+        });
+      }
+    }).catch((error) => {
+      console.error('Firebase control init error:', error);
+      setDbOffline('Không đọc được Firebase');
+    });
+  </script>
+</body>
+</html>
